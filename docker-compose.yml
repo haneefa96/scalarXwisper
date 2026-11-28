@@ -1,0 +1,54 @@
+# Kavach - local development and self-hosted deployment.
+#
+# Backend runs by default. The frontend service is defined but disabled until
+# Person 1 delivers frontend/ with its own Dockerfile and nginx config; enabling
+# it requires an existing frontend build, so the default `docker compose up`
+# starts only services that genuinely work right now.
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: kavach-backend:local
+    env_file:
+      - .env
+    environment:
+      # Keep container-internal settings independent of the host .env.
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3).status == 200 else 1)"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  # Reserved for Person 1. Not built by default: `docker compose --profile frontend up --build`
+  # only once frontend/Dockerfile and frontend/nginx.conf exist.
+  frontend:
+    profiles: ["frontend"]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: kavach-frontend:local
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
