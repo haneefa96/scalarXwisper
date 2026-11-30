@@ -11,14 +11,15 @@ single source of truth for scope, safety rules and verification gates.
 
 | Area | Status |
 |---|---|
-| FastAPI backend, health endpoint, CORS | **Implemented and tested** (Chunk 1) |
-| Docker Compose (backend) | **Implemented** — container verification pending Docker being available on this machine |
-| Frontend service in Compose | **Wired but disabled** via the `frontend` profile; requires `frontend/` from Workstream 1 |
-| Speech-to-text | **Not implemented** — provider adapter is Chunk 3 |
-| Scam analysis | **Not implemented** — Chunk 4 |
-| Supabase / RLS | **Not configured** — Chunk 5 |
-| Trusted contact alert | **Not implemented** — Chunk 6 |
-| Public deployment | **Not done** — Chunk 8 |
+| FastAPI backend, REST API, WebSocket `/ws/session`, CORS | **Implemented and tested** |
+| React + TypeScript + Vite frontend (`en-IN`, `hi-IN`, `kn-IN`) | **Implemented and built** |
+| Docker Compose (`backend` + `frontend` nginx proxy) | **Implemented and verified** |
+| Speech-to-text | **Adapter implemented** (`STT_PROVIDER=openai_compatible` when configured; browser `SpeechRecognition` + phrase input fallback when unconfigured) |
+| Scam analysis | **Rule engine implemented** (`ANALYSIS_PROVIDER=rules` by default; optional `llm` + strict schema/evidence validation when `LLM_API_KEY` is set) |
+| Text-to-speech | **Browser `speechSynthesis` implemented** |
+| Supabase / RLS | **SQL migration + optional REST endpoints implemented** (`supabase/migrations/001_kavach_schema.sql`; returns 503 cleanly when unconfigured) |
+| Trusted contact alert | **Preview + confirmation implemented** (returns `Preview only — not sent` unless `ALERT_WEBHOOK_URL` is configured) |
+| Public deployment | **Not deployed** — runs locally via Docker Compose or Vite/Uvicorn |
 
 Nothing in this repository fakes a live phone-call monitor. Kavach is a consent-based
 microphone session; a browser cannot access ordinary cellular call audio.
@@ -26,69 +27,56 @@ microphone session; a browser cannot access ordinary cellular call audio.
 ## Layout
 
 ```
-backend/            FastAPI service (build context for the backend image)
-  app/config.py     Environment-only settings; provider keys never leave the server
-  app/api/health.py GET /api/v1/health
-  tests/            Pytest suite
-docs/API_CONTRACT.md  Agreed REST + WebSocket contract between Workstream 1 and 2
+backend/
+  app/config.py               Environment-only settings; provider keys never leave the server
+  app/schemas.py              Pydantic v2 contract models
+  app/api/                    health, REST routes, WebSocket /ws/session
+  app/services/               STT adapter, scam analysis, Q&A, scenarios, alerts, Supabase
+  tests/                      Pytest suite
+frontend/
+  src/api/client.ts           Typed REST and WebSocket URL client
+  src/components/             Session, RiskCard, Ask, TrustedContact, Help views
+  src/i18n.ts                 English (India), Hindi, Kannada UI copy
+  src/utils/speech.ts         Web Speech API synthesis/recognition helpers
+  nginx.conf                  Proxies /api/ and /ws/ to backend:8000
+supabase/migrations/          RLS-protected user_preferences and saved_summaries schema
+docs/API_CONTRACT.md          Agreed REST + WebSocket contract
 docker-compose.yml
 .env.example
 ```
 
 ## Run locally (no Docker)
 
+Backend:
+
 ```bash
 cd backend
-python -m venv .venv
-source .venv/Scripts/activate    # Windows Git Bash;  use .venv/bin/activate on Linux/macOS
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements-dev.txt
 pytest
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Then check:
+Frontend (in a second terminal):
 
 ```bash
-curl http://127.0.0.1:8000/api/v1/health
+cd frontend
+npm install
+npm run dev
 ```
 
-Expected (no providers configured yet):
-
-```json
-{"status":"ok","version":"0.1.0","environment":"development",
- "providers":{"stt":"missing","analysis":"missing","supabase":"missing"}}
-```
-
-`missing` is intentional and honest: the API reports that no real provider is wired up
-instead of inventing a result.
+Open `http://localhost:5173`. Vite proxies `/api` and `/ws` to `http://127.0.0.1:8000`.
 
 ## Run with Docker Compose
 
 ```bash
-cp .env.example .env      # fill in real values later; placeholders are fine to start
+cp .env.example .env      # optional; placeholders are safe to start
 docker compose config     # validate
-docker compose up --build # start the backend
+docker compose up --build # starts backend (:8000) and frontend (:8080)
 ```
 
-The backend is published on `${BACKEND_PORT:-8000}` and has a health check that calls
-`/api/v1/health` from inside the container.
-
-The `frontend` service is defined but excluded from the default run, because there is no
-frontend yet. Do not enable it until Workstream 1 delivers:
-
-```
-frontend/Dockerfile      # multi-stage build -> nginx:alpine serving dist/
-frontend/nginx.conf      # serve /, proxy_pass /api/ and /ws/ to http://backend:8000
-```
-
-Once those exist:
-
-```bash
-docker compose --profile frontend up --build
-```
-
-Serving the frontend through nginx keeps the browser on a single origin, so no CORS
-exceptions and no mixed-content problems on the public HTTPS URL.
+Open `http://localhost:8080`. Serving the frontend through nginx keeps the browser on a single origin (`/` + `/api/` + `/ws/`), avoiding CORS exceptions and mixed-content issues behind HTTPS.
 
 ## Environment variables
 
