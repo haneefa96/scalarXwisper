@@ -20,6 +20,7 @@ import type {
 import {
   type BrowserSpeechRecognition,
   blobToBase64,
+  encodeWav16k,
   getSpeechRecognitionCtor,
   speakText,
   stopSpeaking,
@@ -68,7 +69,8 @@ export function SessionView({
 
   const wsRef = useRef<WebSocket | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const recorderRef = useRef<MediaRecorder | null>(null);
+  const processorRef = useRef<ScriptProcessorNode | null>(null);
+  const wavTimerRef = useRef<number | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const meterTimerRef = useRef<number | null>(null);
@@ -108,6 +110,14 @@ export function SessionView({
       window.clearTimeout(silenceTimerRef.current);
       silenceTimerRef.current = null;
     }
+    if (wavTimerRef.current !== null) {
+      window.clearInterval(wavTimerRef.current);
+      wavTimerRef.current = null;
+    }
+    if (processorRef.current) {
+      processorRef.current.disconnect();
+      processorRef.current = null;
+    }
     if (recognitionRef.current) {
       recognitionRef.current.onend = null;
       try {
@@ -117,14 +127,6 @@ export function SessionView({
       }
       recognitionRef.current = null;
     }
-    if (recorderRef.current && recorderRef.current.state !== "inactive") {
-      try {
-        recorderRef.current.stop();
-      } catch {
-        // Ignore already-stopped recorder
-      }
-    }
-    recorderRef.current = null;
     if (streamRef.current) {
       for (const track of streamRef.current.getTracks()) {
         track.stop();
@@ -165,7 +167,10 @@ export function SessionView({
   useEffect(() => {
     const handleUnload = () => {
       if (sessionIdRef.current) {
-        navigator.sendBeacon?.(`/api/v1/sessions/${encodeURIComponent(sessionIdRef.current)}`);
+        fetch(`/api/v1/sessions/${encodeURIComponent(sessionIdRef.current)}`, {
+          method: "DELETE",
+          keepalive: true,
+        }).catch(() => {});
       }
       releaseMediaResources();
     };
@@ -202,8 +207,10 @@ export function SessionView({
     }, 8000);
   };
 
-  const startLiveAudioMeter = (stream: MediaStream) => {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const startLiveAudioPipeline = (stream: MediaStream, ws: WebSocket) => {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
     audioCtxRef.current = ctx;
@@ -229,6 +236,53 @@ export function SessionView({
         resetSilenceTimer();
       }
     }, 150);
+
+    if (!sttConfigured) {
+      startSpeechRecognition(ws);
+      return;
+    }
+
+    const processor = ctx.createScriptProcessor(4096, 1, 1);
+    const silentGain = ctx.createGain();
+    silentGain.gain.value = 0;
+    let pcmChunks: Float32Array[] = [];
+    let chunkPeak = 0;
+
+    processor.onaudioprocess = (event) => {
+      if (pausedRef.current) return;
+      const input = event.inputBuffer.getChannelData(0);
+      const copy = new Float32Array(input.length);
+      copy.set(input);
+      for (let i = 0; i < copy.length; i += 1) {
+        const abs = Math.abs(copy[i]);
+        if (abs > chunkPeak) chunkPeak = abs;
+      }
+      pcmChunks.push(copy);
+    };
+
+    source.connect(processor);
+    processor.connect(silentGain);
+    silentGain.connect(ctx.destination);
+    processorRef.current = processor;
+
+    wavTimerRef.current = window.setInterval(async () => {
+      if (pausedRef.current || ws.readyState !== WebSocket.OPEN || pcmChunks.length === 0) {
+        pcmChunks = [];
+        chunkPeak = 0;
+        return;
+      }
+      const captured = pcmChunks;
+      const peak = chunkPeak;
+      pcmChunks = [];
+      chunkPeak = 0;
+
+      if (peak < 0.015) return;
+      const wavBlob = encodeWav16k(captured, ctx.sampleRate);
+      if (wavBlob.size > MAX_AUDIO_CHUNK_BYTES) return;
+      const data_b64 = await blobToBase64(wavBlob);
+      seqRef.current += 1;
+      ws.send(JSON.stringify({ type: "audio_chunk", seq: seqRef.current, mime: "audio/wav", data_b64 }));
+    }, 3500);
   };
 
   const startSpeechRecognition = (ws: WebSocket) => {
@@ -281,26 +335,6 @@ export function SessionView({
 
     recognitionRef.current = recognition;
     recognition.start();
-  };
-
-  const startMediaRecorder = (stream: MediaStream, ws: WebSocket) => {
-    const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-      ? "audio/webm;codecs=opus"
-      : "";
-    if (!mime) {
-      setErrorMessage("Browser does not support audio/webm;codecs=opus streaming.");
-      return;
-    }
-    const recorder = new MediaRecorder(stream, { mimeType: mime });
-    recorder.ondataavailable = async (event) => {
-      if (pausedRef.current || ws.readyState !== WebSocket.OPEN || event.data.size === 0) return;
-      if (event.data.size > MAX_AUDIO_CHUNK_BYTES) return;
-      const data_b64 = await blobToBase64(event.data);
-      seqRef.current += 1;
-      ws.send(JSON.stringify({ type: "audio_chunk", seq: seqRef.current, mime, data_b64 }));
-    };
-    recorderRef.current = recorder;
-    recorder.start(3500);
   };
 
   const handleStartLive = async () => {
@@ -366,13 +400,8 @@ export function SessionView({
       ws.onopen = () => {
         pausedRef.current = false;
         setLifecycle("listening");
-        startLiveAudioMeter(stream);
         resetSilenceTimer();
-        if (sttConfigured) {
-          startMediaRecorder(stream, ws);
-        } else {
-          startSpeechRecognition(ws);
-        }
+        startLiveAudioPipeline(stream, ws);
       };
     } catch {
       for (const track of stream.getTracks()) track.stop();
