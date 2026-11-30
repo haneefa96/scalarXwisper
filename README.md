@@ -1,130 +1,125 @@
 # Kavach
 
-**Real-time, consent-based voice scam intervention assistant for Indian languages.**
+**Consent-based voice scam intervention for Indian phone calls.**
 
-Kavach listens only during an explicit, user-started microphone session, transcribes suspicious phone conversations, detects coercion and credential-theft tactics in context, explains *why* a request is risky with verbatim evidence, and speaks clear next-step guidance in **English (India)**, **Hindi**, and **Kannada**.
+Listens only when you start a session, flags scam pressure tactics in context, and speaks clear guidance in **English (India)**, **Hindi**, and **Kannada**.
 
 ---
 
-## Why Kavach
+## Why It Exists
 
-Phone scams in India rely on urgency, fear, and impersonation (police, CBI, customs, bank KYC, courier) to extract OTPs, UPI approvals, or remote-access app installs before the victim has time to think. Caller-ID databases only flag known numbers; Kavach analyzes *what is being said* mid-conversation and acts as a calm second voice on the user's side.
+Phone scams in India rely on urgency and impersonation (police, CBI, customs, bank KYC) to force OTPs, UPI approvals, or remote-access installs before the victim can verify.
+
+Caller ID only checks phone numbers. **Kavach checks the conversation itself** and gives calm, spoken next steps in real time.
+
+---
+
+## How It Works
+
+```mermaid
+flowchart LR
+  User["User Microphone / Speakerphone"] --> UI["React + TypeScript SPA"]
+  UI -->|"HTTPS / WSS (:8080)"| Nginx["Nginx Proxy"]
+  Nginx -->|"/api/ & /ws/"| API["FastAPI (:8000)"]
+  API --> STT["Sarvam / Whisper STT"]
+  API --> Analyzer["Gemini LLM / Rule Engine"]
+  API -.->|"Optional RLS"| DB["Supabase Postgres"]
+```
+
+1. **Start session:** Captures audio only after explicit permission; stops immediately on `Stop`.
+2. **Transcribe:** Streams via Sarvam (`saaras:v4`), Whisper, or browser speech recognition.
+3. **Analyze:** Evaluates context across 6 tactics and quotes verbatim phrases as evidence.
+4. **Guide:** Displays risk (`High`, `Medium`, `Low`, or `Unable to assess`) and speaks safe actions aloud.
 
 ---
 
 ## Tech Stack
 
-| Layer | Technology | Role |
-|---|---|---|
-| Frontend | React 18, TypeScript, Vite | Multilingual UI (`en-IN`, `hi-IN`, `kn-IN`), Web Audio level/silence meter, Web Speech TTS/recognition fallback |
-| Edge / Proxy | Nginx (`nginx:1.27-alpine`) | Single-origin serving (`/`), reverse proxy for `/api/` and WebSocket `/ws/` |
-| Backend | Python 3.11, FastAPI, Pydantic v2, `httpx` | Session lifecycle, REST + WebSocket streaming, schema validation, provider adapters |
-| Speech-to-Text | Sarvam AI (`saaras:v4`) / OpenAI-compatible Whisper | Replaceable `STTProvider` adapter (falls back to browser `SpeechRecognition` when unconfigured) |
-| Scam Analysis & Q&A | Gemini (`gemini-3-flash-preview` via OpenAI-compat) + Deterministic Rule Engine | Structured signal extraction, verbatim evidence validation, localized safety Q&A |
-| Persistence (Optional) | Supabase Postgres + RLS | Opt-in user preferences and saved summaries (`supabase/migrations/001_kavach_schema.sql`) |
-| Runtime | Docker Compose | Multi-container local and self-hosted deployment with health checks |
+| Layer | Choice |
+|---|---|
+| **Frontend** | React 18, TypeScript, Vite, Web Audio API, Web Speech TTS |
+| **Proxy** | Nginx (`nginx:1.27-alpine`) — single origin for SPA, REST, and WebSockets |
+| **Backend** | Python 3.11, FastAPI, Pydantic v2, `httpx` |
+| **Speech-to-Text** | Sarvam AI (`saaras:v4`), OpenAI-compatible Whisper, or browser fallback |
+| **Analysis & Q&A** | Gemini (`gemini-3-flash-preview`) + deterministic contextual rule engine |
+| **Database** | Optional Supabase Postgres with Row Level Security |
+| **Containers** | Docker Compose with service health checks |
 
 ---
 
-## Architecture
-
-```text
-Browser (React + TS)
-  |-- HTTPS / WSS (single origin :8080) --> Nginx
-  |                                          |-- /      --> Static SPA (dist/)
-  |                                          |-- /api/  --> FastAPI (:8000)
-  |                                          |-- /ws/   --> FastAPI WebSocket (/ws/session)
-                                                               |
-                                                               +--> STTProvider (Sarvam / Whisper)
-                                                               +--> Scam Analyzer (Gemini LLM / Rules)
-                                                               +--> Supabase PostgREST (optional, RLS)
-```
-
----
-
-## Key Capabilities & Safety Guarantees
-
-- **6 Scam Signal Categories:** Detects `otp_request`, `money_transfer`, `remote_access`, `threat`, `impersonation`, and `secrecy`, attaching verbatim transcript quotes as `evidence`.
-- **Fail-Safe Uncertainty:** Empty, short, low-confidence, or failed analyses resolve to `unable_to_assess` instead of guessing; `low` risk explicitly states *"Low risk does not mean safe."*
-- **Voice-First Q&A (`Ask Kavach`):** Contextual answers in the active language, spoken aloud via browser `speechSynthesis`.
-- **Consent & Privacy:** Microphone capture starts only on user action and stops immediately on `Stop`; no raw audio or transcripts are persisted by default; Kavach never asks for OTPs, PINs, CVVs, or banking credentials.
-- **Honest Boundaries:** Browsers cannot silently tap ordinary cellular calls—users put calls on speakerphone or test with clearly labelled synthetic scenarios (`/api/v1/scenarios`). Trusted-contact alerts stay in **"Preview only — not sent"** mode unless `ALERT_WEBHOOK_URL` is configured. Financial cyber-fraud guidance points to helpline **1930** and `cybercrime.gov.in` without claiming Kavach files reports.
-
----
-
-## Quick Start
-
-### 1. Docker Compose (recommended)
+## Run in 30 Seconds
 
 ```bash
-cp .env.example .env      # optional; built-in rules work even without external keys
+cp .env.example .env      # optional: works out of the box with built-in rules
 docker compose up --build
 ```
 
-- App & API proxy: `http://localhost:8080`
-- Backend health check: `http://localhost:8080/api/v1/health`
+Open **`http://localhost:8080`**
 
-### 2. Local Development (no Docker)
+---
 
-**Backend:**
+## Safety & Honest Boundaries
 
+- **Consent-first:** No background cellular call recording; users use speakerphone or clearly labelled sample calls.
+- **Zero credential capture:** Never asks for or stores OTPs, PINs, CVVs, or passwords; raw audio is never saved.
+- **No false certainty:** Low risk explicitly states *"Low risk does not mean safe."* Ambiguous audio returns `Unable to assess`.
+- **Preview-only alerts:** Trusted-contact alerts require confirmation and stay preview-only unless an alert webhook is configured.
+- **Official reporting:** Points victims of financial fraud to **1930** and `cybercrime.gov.in` without claiming to file reports.
+
+---
+
+<details>
+<summary><strong>Local Development (without Docker)</strong></summary>
+
+**Backend**
 ```bash
 cd backend
-python3 -m venv .venv
-source .venv/bin/activate
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 pytest
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-**Frontend:**
-
+**Frontend**
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-Open `http://localhost:5173` (Vite proxies `/api` and `/ws` to `http://127.0.0.1:8000`).
+Open `http://localhost:5173` (Vite proxies `/api` and `/ws` to `:8000`).
 
----
+</details>
 
-## Environment Configuration
+<details>
+<summary><strong>Environment Variables & API Contract</strong></summary>
 
-All secrets stay server-side in `.env` (git-ignored). See [.env.example](.env.example).
-
-| Variable | Purpose | Default / Options |
+| Variable | Purpose | Options |
 |---|---|---|
-| `STT_PROVIDER`, `STT_API_KEY`, `STT_MODEL`, `STT_BASE_URL` | Server-side speech-to-text | `none` \| `sarvam` \| `openai_compatible` |
-| `ANALYSIS_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_REASONING_EFFORT` | Scam detection & Q&A engine | `rules` \| `llm` \| `none` |
-| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Optional user preferences & summaries | Unset (returns `503` cleanly) |
-| `ALERT_WEBHOOK_URL`, `ALERT_WEBHOOK_TOKEN` | Optional live SMS/WhatsApp webhook | Unset (`preview_only`) |
-| `CORS_ALLOW_ORIGINS` | Allowed browser origins | Localhost dev & Compose ports |
+| `STT_PROVIDER`, `STT_API_KEY`, `STT_MODEL` | Speech-to-text adapter | `none` \| `sarvam` \| `openai_compatible` |
+| `ANALYSIS_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | Scam detection & Q&A | `rules` \| `llm` \| `none` |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Optional persistence | Unset (`503` cleanly) |
+| `ALERT_WEBHOOK_URL`, `ALERT_WEBHOOK_TOKEN` | Optional live SMS/WhatsApp | Unset (`preview_only`) |
 
-Full REST and WebSocket payload schemas are documented in [docs/API_CONTRACT.md](docs/API_CONTRACT.md).
+Full REST and WebSocket schemas: [docs/API_CONTRACT.md](docs/API_CONTRACT.md)
 
----
+</details>
 
-## Project Layout
+<details>
+<summary><strong>Repository Layout</strong></summary>
 
 ```text
-backend/
-  app/api/              health, REST routes, WebSocket /ws/session
-  app/services/         STT adapters, LLM client, scam analysis, Q&A, scenarios, alerts, Supabase
-  tests/                Pytest unit, contract, and WebSocket suite
-frontend/
-  src/api/              Typed REST client & WebSocket URL builder
-  src/components/       SessionView, RiskCard, AskView, TrustedContactView, HelpView
-  src/utils/            Web Speech synthesis, recognition, and audio helpers
-  src/i18n.ts           English (India), Hindi, Kannada translations
-  nginx.conf            SPA + reverse proxy configuration
-supabase/migrations/    RLS-enabled Postgres schema (001_kavach_schema.sql)
-docs/API_CONTRACT.md    Agreed REST & WebSocket contract
-docker-compose.yml      Backend + Nginx frontend orchestration
+backend/app/api/        Health, REST endpoints, and /ws/session
+backend/app/services/   STT, LLM client, analysis rules, Q&A, scenarios, alerts, Supabase
+backend/tests/          Pytest unit, contract, and WebSocket tests
+frontend/src/           Screens, RiskCard, i18n (en-IN, hi-IN, kn-IN), Web Speech helpers
+supabase/migrations/    RLS schema (001_kavach_schema.sql)
+docs/API_CONTRACT.md    REST & WebSocket contract
+docker-compose.yml      Multi-service orchestration
 ```
+
+</details>
 
 ---
 
-## Development Note (Wispr Flow)
-
-Wispr Flow was used during the development workflow to dictate prompts, test scenarios, and documentation. Kavach does not claim or embed an unauthorized runtime Wispr Flow SDK.
+*Development workflow note: Wispr Flow was used during development to dictate prompts, test scenarios, and notes. No runtime Wispr Flow SDK is embedded.*
