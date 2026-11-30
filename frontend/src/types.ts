@@ -25,7 +25,7 @@ export type SessionLifecycleState =
   | "paused"
   | "stopped";
 
-export type ActiveTab = "home" | "session" | "ask" | "contact" | "help";
+export type ActiveTab = "home" | "session" | "sample" | "ask" | "contact" | "help";
 
 export interface HealthResponse {
   status: string;

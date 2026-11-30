@@ -18,6 +18,7 @@ export interface UiCopy {
   nav: {
     home: string;
     session: string;
+    sample: string;
     ask: string;
     contact: string;
     help: string;
@@ -120,11 +121,12 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
     appTitle: "Kavach",
     tagline: "Voice-first scam intervention assistant",
     nav: {
-      home: "Home",
-      session: "Listening",
+      home: "Overview",
+      session: "Live Session",
+      sample: "Sample Call",
       ask: "Ask Kavach",
       contact: "Trusted Contact",
-      help: "Help & 1930",
+      help: "Safety & 1930",
     },
     voiceToggle: {
       on: "Spoken guidance: On",
@@ -269,11 +271,12 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
     appTitle: "कवच (Kavach)",
     tagline: "आवाज-आधारित स्कैम सुरक्षा सहायक",
     nav: {
-      home: "होम",
-      session: "सुनना",
+      home: "अवलोकन",
+      session: "लाइव सत्र",
+      sample: "सैंपल कॉल",
       ask: "कवच से पूछें",
       contact: "विश्वसनीय संपर्क",
-      help: "मदद और 1930",
+      help: "सुरक्षा और 1930",
     },
     voiceToggle: {
       on: "आवाज मार्गदर्शन: चालू",
@@ -418,11 +421,12 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
     appTitle: "ಕವಚ್ (Kavach)",
     tagline: "ಧ್ವನಿ-ಆಧಾರಿತ ವಂಚನೆ ತಡೆ ಸಹಾಯಕ",
     nav: {
-      home: "ಮುಖಪುಟ",
-      session: "ಆಲಿಸುವಿಕೆ",
+      home: "ಅವಲೋಕನ",
+      session: "ಲೈವ್ ಸೆಷನ್",
+      sample: "ಮಾದರಿ ಕರೆ",
       ask: "ಕವಚ್‌ಗೆ ಕೇಳಿ",
       contact: "ನಂಬಿಕಸ್ಥ ಸಂಪರ್ಕ",
-      help: "ಸಹಾಯ ಮತ್ತು 1930",
+      help: "ಸುರಕ್ಷತೆ ಮತ್ತು 1930",
     },
     voiceToggle: {
       on: "ಧ್ವನಿ ಮಾರ್ಗದರ್ಶನ: ಚಾಲಿತ",
