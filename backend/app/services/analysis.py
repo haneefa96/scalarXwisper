@@ -17,7 +17,7 @@ from app.services.i18n import (
     SIGNAL_EXPLANATIONS,
     pick_lang,
 )
-from app.services.llm_client import chat_completion
+from app.services.llm_client import LLMRateLimitError, chat_completion
 
 LOW_STT_CONFIDENCE_THRESHOLD = 0.45
 CONFIRMATION_CONFIDENCE_THRESHOLD = 0.72
@@ -315,7 +315,10 @@ async def analyze_transcript(
         return unable_to_assess(language, "analysis_failed")
 
     if provider == "llm" and settings.analysis_configured:
-        llm_result = await _analyze_with_llm(cleaned, language, settings)
+        try:
+            llm_result = await _analyze_with_llm(cleaned, language, settings)
+        except LLMRateLimitError:
+            return _analyze_with_rules(cleaned, language, stt_confidence)
         if llm_result is None:
             return unable_to_assess(language, "analysis_failed")
         return llm_result

@@ -2,7 +2,7 @@ import re
 
 from app.config import Settings
 from app.schemas import SUPPORTED_LANGUAGES, AskContextItem, AskResponse
-from app.services.llm_client import chat_completion
+from app.services.llm_client import LLMRateLimitError, chat_completion
 
 _TOPIC_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("otp", re.compile(r"\b(?:otp|pin|cvv|password|passcode)\b|ओटीपी|पिन|ಒಟಿಪಿ", re.IGNORECASE)),
@@ -71,29 +71,32 @@ async def answer_question(
     lang = language if language in SUPPORTED_LANGUAGES else "en-IN"
     if settings.analysis_provider.strip().lower() == "llm" and settings.analysis_configured:
         context_summary = "; ".join(f"{item.type}: {item.evidence}" for item in context[:5]) or "none"
-        reply = await chat_completion(
-            settings,
-            [
-                {
-                    "role": "system",
-                    "content": (
-                        f"You are Kavach, a calm voice assistant helping users stay safe from phone scams. "
-                        f"Reply concisely in {lang} using plain everyday words. "
-                        "Never ask for OTP, PIN, CVV, password, or bank details. "
-                        "Recommend stopping the call and verifying via official channels. "
-                        "If financial cyber fraud is reported, mention helpline 1930 and cybercrime.gov.in without claiming Kavach files reports."
-                    ),
-                },
-                {
-                    "role": "user",
-                    "content": f"Detected signals: {context_summary}\nUser question: {question}",
-                },
-            ],
-            temperature=0.2,
-            json_mode=False,
-        )
-        if reply:
-            return AskResponse(answer=reply, spoken_text=reply, language=lang, audio_url=None)
+        try:
+            reply = await chat_completion(
+                settings,
+                [
+                    {
+                        "role": "system",
+                        "content": (
+                            f"You are Kavach, a calm voice assistant helping users stay safe from phone scams. "
+                            f"Reply concisely in {lang} using plain everyday words. "
+                            "Never ask for OTP, PIN, CVV, password, or bank details. "
+                            "Recommend stopping the call and verifying via official channels. "
+                            "If financial cyber fraud is reported, mention helpline 1930 and cybercrime.gov.in without claiming Kavach files reports."
+                        ),
+                    },
+                    {
+                        "role": "user",
+                        "content": f"Detected signals: {context_summary}\nUser question: {question}",
+                    },
+                ],
+                temperature=0.2,
+                json_mode=False,
+            )
+            if reply:
+                return AskResponse(answer=reply, spoken_text=reply, language=lang, audio_url=None)
+        except LLMRateLimitError:
+            pass
 
     topic = _detect_topic(question, context)
     text = _ANSWERS[topic][lang]

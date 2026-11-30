@@ -5,6 +5,10 @@ import httpx
 from app.config import Settings
 
 
+class LLMRateLimitError(Exception):
+    pass
+
+
 async def chat_completion(
     settings: Settings,
     messages: list[dict[str, str]],
@@ -32,14 +36,18 @@ async def chat_completion(
         try:
             async with httpx.AsyncClient(timeout=settings.llm_timeout_seconds) as client:
                 response = await client.post(endpoint, json=payload, headers=headers)
-            if response.status_code in (429, 503) and attempt == 0:
-                await asyncio.sleep(0.5)
-                continue
+            if response.status_code in (429, 503):
+                if attempt == 0:
+                    await asyncio.sleep(0.5)
+                    continue
+                raise LLMRateLimitError(f"HTTP {response.status_code}")
             if response.status_code >= 400:
                 return None
             content = response.json()["choices"][0]["message"]["content"]
             text = str(content).strip()
             return text or None
+        except LLMRateLimitError:
+            raise
         except Exception:
             if attempt == 0:
                 await asyncio.sleep(0.3)
