@@ -8,6 +8,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.health import router as health_router
+from app.api.routes import router as api_router
+from app.api.ws import ws_router
 from app.config import get_settings
 
 
@@ -47,11 +49,13 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_credentials=False,
-        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "Accept"],
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "Accept", "Authorization"],
     )
 
     app.include_router(health_router, prefix="/api/v1")
+    app.include_router(api_router, prefix="/api/v1")
+    app.include_router(ws_router)
 
     return app
 
