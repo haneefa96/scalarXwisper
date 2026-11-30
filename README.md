@@ -1,53 +1,72 @@
-# Kavach — A Voice-First Scam Intervention Assistant
+# Kavach
 
-Kavach listens to a suspicious phone conversation **only after you explicitly start a
-session**, identifies scam tactics in context, explains *why* a statement is risky, and
-gives a safe next action in plain language.
+**Real-time, consent-based voice scam intervention assistant for Indian languages.**
 
-This repository is built incrementally against `KAVACH_PROJECT_GUIDE.md`. That guide is the
-single source of truth for scope, safety rules and verification gates.
+Kavach listens only during an explicit, user-started microphone session, transcribes suspicious phone conversations, detects coercion and credential-theft tactics in context, explains *why* a request is risky with verbatim evidence, and speaks clear next-step guidance in **English (India)**, **Hindi**, and **Kannada**.
 
-## Honest status
+---
 
-| Area | Status |
-|---|---|
-| FastAPI backend, REST API, WebSocket `/ws/session`, CORS | **Implemented and tested** |
-| React + TypeScript + Vite frontend (`en-IN`, `hi-IN`, `kn-IN`) | **Implemented and built** |
-| Docker Compose (`backend` + `frontend` nginx proxy) | **Implemented and verified** |
-| Speech-to-text | **Adapter implemented** (`STT_PROVIDER=openai_compatible` when configured; browser `SpeechRecognition` + phrase input fallback when unconfigured) |
-| Scam analysis | **Rule engine implemented** (`ANALYSIS_PROVIDER=rules` by default; optional `llm` + strict schema/evidence validation when `LLM_API_KEY` is set) |
-| Text-to-speech | **Browser `speechSynthesis` implemented** |
-| Supabase / RLS | **SQL migration + optional REST endpoints implemented** (`supabase/migrations/001_kavach_schema.sql`; returns 503 cleanly when unconfigured) |
-| Trusted contact alert | **Preview + confirmation implemented** (returns `Preview only — not sent` unless `ALERT_WEBHOOK_URL` is configured) |
-| Public deployment | **Not deployed** — runs locally via Docker Compose or Vite/Uvicorn |
+## Why Kavach
 
-Nothing in this repository fakes a live phone-call monitor. Kavach is a consent-based
-microphone session; a browser cannot access ordinary cellular call audio.
+Phone scams in India rely on urgency, fear, and impersonation (police, CBI, customs, bank KYC, courier) to extract OTPs, UPI approvals, or remote-access app installs before the victim has time to think. Caller-ID databases only flag known numbers; Kavach analyzes *what is being said* mid-conversation and acts as a calm second voice on the user's side.
 
-## Layout
+---
 
-```
-backend/
-  app/config.py               Environment-only settings; provider keys never leave the server
-  app/schemas.py              Pydantic v2 contract models
-  app/api/                    health, REST routes, WebSocket /ws/session
-  app/services/               STT adapter, scam analysis, Q&A, scenarios, alerts, Supabase
-  tests/                      Pytest suite
-frontend/
-  src/api/client.ts           Typed REST and WebSocket URL client
-  src/components/             Session, RiskCard, Ask, TrustedContact, Help views
-  src/i18n.ts                 English (India), Hindi, Kannada UI copy
-  src/utils/speech.ts         Web Speech API synthesis/recognition helpers
-  nginx.conf                  Proxies /api/ and /ws/ to backend:8000
-supabase/migrations/          RLS-protected user_preferences and saved_summaries schema
-docs/API_CONTRACT.md          Agreed REST + WebSocket contract
-docker-compose.yml
-.env.example
+## Tech Stack
+
+| Layer | Technology | Role |
+|---|---|---|
+| Frontend | React 18, TypeScript, Vite | Multilingual UI (`en-IN`, `hi-IN`, `kn-IN`), Web Audio level/silence meter, Web Speech TTS/recognition fallback |
+| Edge / Proxy | Nginx (`nginx:1.27-alpine`) | Single-origin serving (`/`), reverse proxy for `/api/` and WebSocket `/ws/` |
+| Backend | Python 3.11, FastAPI, Pydantic v2, `httpx` | Session lifecycle, REST + WebSocket streaming, schema validation, provider adapters |
+| Speech-to-Text | Sarvam AI (`saaras:v4`) / OpenAI-compatible Whisper | Replaceable `STTProvider` adapter (falls back to browser `SpeechRecognition` when unconfigured) |
+| Scam Analysis & Q&A | Gemini (`gemini-3-flash-preview` via OpenAI-compat) + Deterministic Rule Engine | Structured signal extraction, verbatim evidence validation, localized safety Q&A |
+| Persistence (Optional) | Supabase Postgres + RLS | Opt-in user preferences and saved summaries (`supabase/migrations/001_kavach_schema.sql`) |
+| Runtime | Docker Compose | Multi-container local and self-hosted deployment with health checks |
+
+---
+
+## Architecture
+
+```text
+Browser (React + TS)
+  |-- HTTPS / WSS (single origin :8080) --> Nginx
+  |                                          |-- /      --> Static SPA (dist/)
+  |                                          |-- /api/  --> FastAPI (:8000)
+  |                                          |-- /ws/   --> FastAPI WebSocket (/ws/session)
+                                                               |
+                                                               +--> STTProvider (Sarvam / Whisper)
+                                                               +--> Scam Analyzer (Gemini LLM / Rules)
+                                                               +--> Supabase PostgREST (optional, RLS)
 ```
 
-## Run locally (no Docker)
+---
 
-Backend:
+## Key Capabilities & Safety Guarantees
+
+- **6 Scam Signal Categories:** Detects `otp_request`, `money_transfer`, `remote_access`, `threat`, `impersonation`, and `secrecy`, attaching verbatim transcript quotes as `evidence`.
+- **Fail-Safe Uncertainty:** Empty, short, low-confidence, or failed analyses resolve to `unable_to_assess` instead of guessing; `low` risk explicitly states *"Low risk does not mean safe."*
+- **Voice-First Q&A (`Ask Kavach`):** Contextual answers in the active language, spoken aloud via browser `speechSynthesis`.
+- **Consent & Privacy:** Microphone capture starts only on user action and stops immediately on `Stop`; no raw audio or transcripts are persisted by default; Kavach never asks for OTPs, PINs, CVVs, or banking credentials.
+- **Honest Boundaries:** Browsers cannot silently tap ordinary cellular calls—users put calls on speakerphone or test with clearly labelled synthetic scenarios (`/api/v1/scenarios`). Trusted-contact alerts stay in **"Preview only — not sent"** mode unless `ALERT_WEBHOOK_URL` is configured. Financial cyber-fraud guidance points to helpline **1930** and `cybercrime.gov.in` without claiming Kavach files reports.
+
+---
+
+## Quick Start
+
+### 1. Docker Compose (recommended)
+
+```bash
+cp .env.example .env      # optional; built-in rules work even without external keys
+docker compose up --build
+```
+
+- App & API proxy: `http://localhost:8080`
+- Backend health check: `http://localhost:8080/api/v1/health`
+
+### 2. Local Development (no Docker)
+
+**Backend:**
 
 ```bash
 cd backend
@@ -58,7 +77,7 @@ pytest
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Frontend (in a second terminal):
+**Frontend:**
 
 ```bash
 cd frontend
@@ -66,48 +85,46 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. Vite proxies `/api` and `/ws` to `http://127.0.0.1:8000`.
+Open `http://localhost:5173` (Vite proxies `/api` and `/ws` to `http://127.0.0.1:8000`).
 
-## Run with Docker Compose
+---
 
-```bash
-cp .env.example .env      # optional; placeholders are safe to start
-docker compose config     # validate
-docker compose up --build # starts backend (:8000) and frontend (:8080)
+## Environment Configuration
+
+All secrets stay server-side in `.env` (git-ignored). See [.env.example](.env.example).
+
+| Variable | Purpose | Default / Options |
+|---|---|---|
+| `STT_PROVIDER`, `STT_API_KEY`, `STT_MODEL`, `STT_BASE_URL` | Server-side speech-to-text | `none` \| `sarvam` \| `openai_compatible` |
+| `ANALYSIS_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_REASONING_EFFORT` | Scam detection & Q&A engine | `rules` \| `llm` \| `none` |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Optional user preferences & summaries | Unset (returns `503` cleanly) |
+| `ALERT_WEBHOOK_URL`, `ALERT_WEBHOOK_TOKEN` | Optional live SMS/WhatsApp webhook | Unset (`preview_only`) |
+| `CORS_ALLOW_ORIGINS` | Allowed browser origins | Localhost dev & Compose ports |
+
+Full REST and WebSocket payload schemas are documented in [docs/API_CONTRACT.md](docs/API_CONTRACT.md).
+
+---
+
+## Project Layout
+
+```text
+backend/
+  app/api/              health, REST routes, WebSocket /ws/session
+  app/services/         STT adapters, LLM client, scam analysis, Q&A, scenarios, alerts, Supabase
+  tests/                Pytest unit, contract, and WebSocket suite
+frontend/
+  src/api/              Typed REST client & WebSocket URL builder
+  src/components/       SessionView, RiskCard, AskView, TrustedContactView, HelpView
+  src/utils/            Web Speech synthesis, recognition, and audio helpers
+  src/i18n.ts           English (India), Hindi, Kannada translations
+  nginx.conf            SPA + reverse proxy configuration
+supabase/migrations/    RLS-enabled Postgres schema (001_kavach_schema.sql)
+docs/API_CONTRACT.md    Agreed REST & WebSocket contract
+docker-compose.yml      Backend + Nginx frontend orchestration
 ```
 
-Open `http://localhost:8080`. Serving the frontend through nginx keeps the browser on a single origin (`/` + `/api/` + `/ws/`), avoiding CORS exceptions and mixed-content issues behind HTTPS.
+---
 
-## Environment variables
+## Development Note (Wispr Flow)
 
-See `.env.example`. All are read from the process environment (or `.env` for local runs).
-
-| Variable | Purpose |
-|---|---|
-| `APP_ENV`, `LOG_LEVEL` | Runtime mode and log verbosity |
-| `BACKEND_PORT`, `FRONTEND_PORT` | Host ports published by Compose |
-| `CORS_ALLOW_ORIGINS` | Comma-separated browser origins allowed to call the API |
-| `STT_PROVIDER`, `STT_API_KEY`, `STT_MODEL` | Speech-to-text provider (Chunk 3) |
-| `ANALYSIS_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | Scam analysis provider (Chunk 4) |
-| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Supabase project (Chunk 5) |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-only. Never bundled into frontend code |
-
-Never commit a real `.env`. `.env` is git-ignored; only `.env.example` is tracked.
-
-## Safety boundaries
-
-- Microphone capture is explicit, visible and always stoppable.
-- Kavach never asks for an OTP, PIN, password, CVV or banking credential.
-- Raw audio is not stored; transcripts are not persisted by default.
-- A trusted-contact alert is never sent without explicit confirmation, and a preview is
-  labelled **"Preview only — not sent"** unless a real provider is configured.
-- Low risk means *no known warning sign found*, never "safe".
-- Uncertainty is shown as **Unable to assess**, never downgraded to Low.
-- If financial cyber fraud is reported, the app points to the official helpline **1930**
-  and the National Cyber Crime Reporting Portal. Kavach does not file reports itself.
-
-## Development workflow note (Wispr Flow)
-
-Wispr Flow was used during development for dictating requirements, prompts, test scenarios
-and handover notes. It is **not** a runtime component of Kavach: the application does not
-call Wispr Flow, and no Wispr Flow API integration exists or is claimed.
+Wispr Flow was used during the development workflow to dictate prompts, test scenarios, and documentation. Kavach does not claim or embed an unauthorized runtime Wispr Flow SDK.
