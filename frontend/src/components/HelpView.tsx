@@ -6,43 +6,42 @@ interface HelpViewProps {
 
 export function HelpView({ copy }: HelpViewProps) {
   return (
-    <div className="stack-lg">
-      <section className="card">
-        <h2>{copy.help.title}</h2>
-        <h3>{copy.help.stepsTitle}</h3>
-        <ol className="clean-list">
+    <div className="narrow-col stack-lg">
+      <section className="panel helpline-panel">
+        <div className="section-label">{copy.help.helplineTitle}</div>
+        <p className="muted-text">{copy.help.helplineBody}</p>
+        <div className="helpline-actions">
+          <a href="tel:1930" className="helpline-call">
+            Call {copy.help.helplineNumber}
+          </a>
+          <a
+            href="https://cybercrime.gov.in"
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn-subtle"
+          >
+            {copy.help.portalLabel}
+          </a>
+        </div>
+        <p className="subtle-note">{copy.help.disclaimer}</p>
+      </section>
+
+      <section className="panel">
+        <h2 className="panel-title">{copy.help.stepsTitle}</h2>
+        <ol className="plain-list ordered">
           {copy.help.steps.map((step) => (
             <li key={step}>{step}</li>
           ))}
         </ol>
       </section>
 
-      <section className="card">
-        <h3>{copy.help.verifyTitle}</h3>
-        <ul className="clean-list">
+      <section className="panel">
+        <h3 className="panel-title">{copy.help.verifyTitle}</h3>
+        <ul className="plain-list">
           {copy.help.verifyPoints.map((point) => (
             <li key={point}>{point}</li>
           ))}
         </ul>
-      </section>
-
-      <section className="card card-high">
-        <h3>{copy.help.helplineTitle}</h3>
-        <p>{copy.help.helplineBody}</p>
-        <div className="helpline-box">
-          <a href="tel:1930" className="helpline-number">
-            {copy.help.helplineNumber}
-          </a>
-          <a
-            href="https://cybercrime.gov.in"
-            target="_blank"
-            rel="noreferrer"
-            className="btn btn-secondary"
-          >
-            {copy.help.portalLabel}
-          </a>
-        </div>
-        <p className="muted-text">{copy.help.disclaimer}</p>
       </section>
     </div>
   );

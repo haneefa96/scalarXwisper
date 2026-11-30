@@ -38,7 +38,7 @@ export function AskView({ language, voiceEnabled, signals, copy }: AskViewProps)
   const handleVoiceQuestion = () => {
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
-      setError("Voice input is unavailable in this browser. Type or tap a question below.");
+      setError("Voice input is unavailable in this browser. Type or choose a question below.");
       return;
     }
     const recognition = new Ctor();
@@ -65,11 +65,11 @@ export function AskView({ language, voiceEnabled, signals, copy }: AskViewProps)
   };
 
   return (
-    <div className="stack-lg">
-      <section className="card">
-        <h2>{copy.ask.title}</h2>
+    <div className="narrow-col stack-lg">
+      <section className="panel">
+        <h2 className="panel-title">{copy.ask.title}</h2>
         <p className="muted-text">{copy.ask.subtitle}</p>
-        {signals.length > 0 && <p className="context-pill">{copy.ask.contextNote}</p>}
+        {signals.length > 0 && <p className="subtle-note">{copy.ask.contextNote}</p>}
 
         <form
           className="inline-form"
@@ -85,8 +85,13 @@ export function AskView({ language, voiceEnabled, signals, copy }: AskViewProps)
             placeholder={copy.ask.placeholder}
             aria-label={copy.ask.placeholder}
           />
-          <button type="button" className="btn btn-secondary" onClick={handleVoiceQuestion} disabled={listening}>
-            <MicIcon />
+          <button
+            type="button"
+            className="btn btn-subtle"
+            onClick={handleVoiceQuestion}
+            disabled={listening}
+          >
+            <MicIcon size={16} />
             <span>{listening ? copy.ask.micListening : copy.ask.micAsk}</span>
           </button>
           <button type="submit" className="btn btn-primary" disabled={loading || !question.trim()}>
@@ -94,42 +99,43 @@ export function AskView({ language, voiceEnabled, signals, copy }: AskViewProps)
           </button>
         </form>
 
-        <div className="chips-section">
-          <div className="eyebrow">{copy.ask.quickTitle}</div>
-          <div className="chip-row">
+        <div className="prompt-list-wrap">
+          <div className="section-label">{copy.ask.quickTitle}</div>
+          <div className="prompt-list">
             {copy.ask.quickQuestions.map((item) => (
               <button
                 key={item}
                 type="button"
-                className="chip-btn"
+                className="prompt-row"
                 onClick={() => {
                   setQuestion(item);
                   submitQuestion(item);
                 }}
               >
-                {item}
+                <span>{item}</span>
+                <span aria-hidden="true">→</span>
               </button>
             ))}
           </div>
         </div>
       </section>
 
-      {error && <section className="card card-error">{error}</section>}
+      {error && <section className="panel panel-error">{error}</section>}
 
       {response && (
-        <section className="card card-low" aria-live="polite">
-          <div className="card-header-row spread">
-            <h3>{copy.ask.answerTitle}</h3>
+        <section className="panel panel-calm" aria-live="polite">
+          <div className="row-between">
+            <h3 className="panel-title">{copy.ask.answerTitle}</h3>
             <button
               type="button"
-              className="btn btn-secondary btn-compact"
+              className="btn btn-subtle btn-compact"
               onClick={() => speakText(response.spoken_text, response.language, true)}
             >
-              <VolumeIcon size={16} />
+              <VolumeIcon size={15} />
               <span>{copy.session.replayVoice}</span>
             </button>
           </div>
-          <p className="answer-text">{response.answer}</p>
+          <p className="answer-body">{response.answer}</p>
         </section>
       )}
     </div>

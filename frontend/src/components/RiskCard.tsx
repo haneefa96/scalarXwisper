@@ -20,10 +20,10 @@ export function RiskCard({
 }: RiskCardProps) {
   if (errorMessage) {
     return (
-      <section className="card card-error" aria-live="polite">
-        <div className="card-header-row">
+      <section className="panel panel-error" aria-live="polite">
+        <div className="row-start">
           <AlertIcon />
-          <h2>{copy.risk.heading}</h2>
+          <h3 className="panel-title">{copy.risk.heading}</h3>
         </div>
         <p className="error-text">{errorMessage}</p>
       </section>
@@ -32,53 +32,42 @@ export function RiskCard({
 
   if (!result) {
     return (
-      <section className="card card-neutral" aria-live="polite">
-        <h2>{copy.risk.heading}</h2>
+      <section className="panel" aria-live="polite">
+        <h3 className="panel-title">{copy.risk.heading}</h3>
         <p className="muted-text">{copy.risk.noAssessmentYet}</p>
       </section>
     );
   }
 
   const level = result.risk_level;
-  const cardTone =
-    level === "unable_to_assess"
-      ? "card-neutral"
-      : level === "high"
-        ? "card-high"
-        : level === "medium"
-          ? "card-medium"
-          : "card-low";
-
   const uncertaintyReason = result.diagnostics.uncertainty_reason;
 
   return (
-    <section className={`card ${cardTone}`} aria-live="polite">
-      <div className="card-header-row spread">
+    <section className={`panel risk-panel risk-${level}`} aria-live="polite">
+      <div className="row-between">
         <div>
-          <span className="eyebrow">{copy.risk.heading}</span>
-          <h2 className="risk-title">
-            <span className={`risk-pill risk-pill-${level}`}>{copy.riskLevels[level]}</span>
-          </h2>
+          <div className="section-label">{copy.risk.heading}</div>
+          <div className={`risk-label risk-text-${level}`}>{copy.riskLevels[level]}</div>
         </div>
         <button
           type="button"
-          className="btn btn-secondary btn-compact"
+          className="btn btn-subtle btn-compact"
           onClick={() => onSpeakAction(result.recommended_action)}
         >
-          <VolumeIcon size={16} />
+          <VolumeIcon size={15} />
           <span>{copy.session.replayVoice}</span>
         </button>
       </div>
 
       {level === "unable_to_assess" && uncertaintyReason && (
-        <p className="uncertainty-box">{copy.uncertainty[uncertaintyReason]}</p>
+        <p className="subtle-note">{copy.uncertainty[uncertaintyReason]}</p>
       )}
 
-      {level === "low" && <p className="low-notice">{copy.risk.lowNotice}</p>}
+      {level === "low" && <p className="subtle-note">{copy.risk.lowNotice}</p>}
 
       {result.needs_confirmation && onConfirmSignal && (
-        <div className="confirmation-box">
-          <p className="confirmation-title">{copy.session.confirmationTitle}</p>
+        <div className="confirm-strip">
+          <p className="confirm-heading">{copy.session.confirmationTitle}</p>
           <div className="btn-row">
             <button
               type="button"
@@ -89,7 +78,7 @@ export function RiskCard({
             </button>
             <button
               type="button"
-              className="btn btn-secondary btn-compact"
+              className="btn btn-subtle btn-compact"
               onClick={() => onConfirmSignal(false)}
             >
               {copy.session.confirmationNo}
@@ -99,22 +88,22 @@ export function RiskCard({
       )}
 
       {result.signals.length > 0 && (
-        <ul className="signal-list">
+        <ul className="signal-stack">
           {result.signals.map((signal, index) => (
-            <li key={`${signal.type}-${index}`} className="signal-item">
-              <div className="signal-type">{copy.signals[signal.type]}</div>
-              <blockquote className="signal-evidence">
-                <span className="evidence-label">{copy.risk.evidenceLabel}:</span> "{signal.evidence}"
+            <li key={`${signal.type}-${index}`} className="signal-row">
+              <div className="signal-name">{copy.signals[signal.type]}</div>
+              <blockquote className="quote-line">
+                {copy.risk.evidenceLabel}: "{signal.evidence}"
               </blockquote>
-              <p className="signal-explanation">{signal.explanation}</p>
+              <p className="signal-desc">{signal.explanation}</p>
             </li>
           ))}
         </ul>
       )}
 
-      <div className="action-box">
-        <div className="action-label">{copy.risk.actionLabel}</div>
-        <p className="action-text">{result.recommended_action}</p>
+      <div className="next-action">
+        <div className="section-label">{copy.risk.actionLabel}</div>
+        <p className="next-action-text">{result.recommended_action}</p>
       </div>
     </section>
   );

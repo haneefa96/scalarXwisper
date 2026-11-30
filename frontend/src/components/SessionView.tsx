@@ -504,13 +504,15 @@ export function SessionView({
   return (
     <div className="stack-lg">
       {mode === "sample" ? (
-        <section className="card">
-          <div className="synthetic-banner">{copy.session.syntheticBadge}</div>
-          <div className="card-header-row spread">
-            <h2>{copy.session.sampleTitle}</h2>
+        <section className="panel">
+          <div className="row-between">
+            <div>
+              <h2 className="panel-title">{copy.session.sampleTitle}</h2>
+              <p className="demo-caption">{copy.session.syntheticBadge}</p>
+            </div>
             <button
               type="button"
-              className="btn btn-secondary btn-compact"
+              className="btn btn-subtle btn-compact"
               onClick={() => {
                 handleResetSample();
                 onSwitchMode("live");
@@ -547,18 +549,18 @@ export function SessionView({
             >
               {copy.session.samplePlayNext} ({sampleTurnIndex}/{selectedScenario?.turns.length ?? 0})
             </button>
-            <button type="button" className="btn btn-secondary" onClick={handleResetSample}>
+            <button type="button" className="btn btn-subtle" onClick={handleResetSample}>
               {copy.session.sampleReset}
             </button>
           </div>
         </section>
       ) : (
-        <section className="card">
-          <div className="card-header-row spread">
+        <section className="panel">
+          <div className="row-between">
             <div>
-              <h2>{copy.session.liveTitle}</h2>
-              <div className={`state-badge state-${lifecycle}`}>
-                <span className="pulse-dot" />
+              <h2 className="panel-title">{copy.session.liveTitle}</h2>
+              <div className={`session-status status-${lifecycle}`}>
+                <span className="dot" />
                 <span>{copy.states[lifecycle]}</span>
               </div>
             </div>
@@ -566,16 +568,16 @@ export function SessionView({
             <div className="btn-row">
               {!sessionActive ? (
                 <button type="button" className="btn btn-primary" onClick={handleStartLive}>
-                  <MicIcon />
+                  <MicIcon size={16} />
                   <span>{copy.session.startMic}</span>
                 </button>
               ) : (
                 <>
-                  <button type="button" className="btn btn-secondary" onClick={handlePauseToggle}>
+                  <button type="button" className="btn btn-subtle" onClick={handlePauseToggle}>
                     {lifecycle === "paused" ? copy.session.resume : copy.session.pause}
                   </button>
                   <button type="button" className="btn btn-danger" onClick={finalizeStop}>
-                    <StopIcon />
+                    <StopIcon size={15} />
                     <span>{copy.session.stop}</span>
                   </button>
                 </>
@@ -592,11 +594,11 @@ export function SessionView({
           )}
 
           {permissionDenied && (
-            <div className="notice-warn">
+            <div className="panel panel-warn">
               <p>{copy.session.permissionDenied}</p>
               <button
                 type="button"
-                className="btn btn-secondary btn-compact"
+                className="btn btn-subtle btn-compact"
                 onClick={() => onSwitchMode("sample")}
               >
                 {copy.home.trySample}
@@ -604,7 +606,7 @@ export function SessionView({
             </div>
           )}
 
-          {silenceDetected && sessionActive && <p className="notice-muted">{copy.session.silenceHint}</p>}
+          {silenceDetected && sessionActive && <p className="subtle-note">{copy.session.silenceHint}</p>}
 
           {!sttConfigured && hasBrowserSpeech && (
             <p className="muted-text">{copy.session.speechFallbackHint}</p>
@@ -621,7 +623,7 @@ export function SessionView({
               onChange={(e) => setManualText(e.target.value)}
               placeholder={copy.session.manualPlaceholder}
             />
-            <button type="submit" className="btn btn-secondary">
+            <button type="submit" className="btn btn-subtle">
               {copy.session.manualSubmit}
             </button>
           </form>
@@ -629,31 +631,31 @@ export function SessionView({
       )}
 
       {stopSummary && (
-        <section className="card card-neutral">
-          <h3>{copy.session.summaryTitle}</h3>
-          <p>
-            {copy.risk.heading}: <strong>{copy.riskLevels[stopSummary.summary.risk_level]}</strong> —{" "}
+        <section className="panel">
+          <h3 className="panel-title">{copy.session.summaryTitle}</h3>
+          <p className="muted-text">
+            {copy.risk.heading}: <strong>{copy.riskLevels[stopSummary.summary.risk_level]}</strong> ·{" "}
             {copy.session.summarySignals}: <strong>{stopSummary.summary.signal_count}</strong>
           </p>
         </section>
       )}
 
       <div className="two-col">
-        <section className="card">
-          <h3>{copy.session.transcriptTitle}</h3>
+        <section className="panel">
+          <h3 className="panel-title">{copy.session.transcriptTitle}</h3>
           {segments.length === 0 ? (
             <p className="muted-text">{copy.session.transcriptEmpty}</p>
           ) : (
-            <ul className="transcript-list">
+            <ul className="transcript-stack">
               {segments.map((seg) => (
                 <li
                   key={seg.id}
-                  className={`transcript-item ${seg.isFinal ? "" : "transcript-interim"}`}
+                  className={`transcript-line ${seg.isFinal ? "" : "is-interim"}`}
                 >
-                  <span className="transcript-speaker">{seg.speaker.toUpperCase()}</span>
-                  <span className="transcript-text">{seg.text}</span>
+                  <span className="transcript-role">{seg.speaker.toUpperCase()}</span>
+                  <span className="transcript-body">{seg.text}</span>
                   {seg.confidence < 0.65 && (
-                    <span className="uncertain-tag">{copy.session.uncertainSegment}</span>
+                    <span className="uncertain-note">{copy.session.uncertainSegment}</span>
                   )}
                 </li>
               ))}

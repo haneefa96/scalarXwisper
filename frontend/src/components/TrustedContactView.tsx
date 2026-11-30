@@ -47,13 +47,13 @@ export function TrustedContactView({ sessionId, copy }: TrustedContactViewProps)
   };
 
   return (
-    <div className="stack-lg">
-      <section className="card">
-        <h2>{copy.contact.title}</h2>
+    <div className="narrow-col stack-lg">
+      <section className="panel">
+        <h2 className="panel-title">{copy.contact.title}</h2>
         <p className="muted-text">{copy.contact.subtitle}</p>
 
         {!sessionId ? (
-          <p className="notice-muted">{copy.contact.needsSession}</p>
+          <p className="subtle-note">{copy.contact.needsSession}</p>
         ) : (
           <form onSubmit={handlePreview} className="stack-md">
             <div className="two-col-tight">
@@ -89,22 +89,22 @@ export function TrustedContactView({ sessionId, copy }: TrustedContactViewProps)
         )}
       </section>
 
-      {error && <section className="card card-error">{error}</section>}
+      {error && <section className="panel panel-error">{error}</section>}
 
       {preview && (
-        <section className="card card-medium" aria-live="polite">
-          <h3>{copy.contact.previewTitle}</h3>
-          <p>
-            <strong>{preview.to}</strong> ({preview.channel.toUpperCase()})
+        <section className="panel panel-warn" aria-live="polite">
+          <h3 className="panel-title">{copy.contact.previewTitle}</h3>
+          <p className="muted-text">
+            {preview.to} · {preview.channel.toUpperCase()}
           </p>
-          <blockquote className="signal-evidence">{preview.body}</blockquote>
+          <blockquote className="quote-line">{preview.body}</blockquote>
           <div className="btn-row">
             <button type="button" className="btn btn-primary" onClick={handleConfirm} disabled={busy}>
               {copy.contact.confirmButton}
             </button>
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-subtle"
               onClick={() => {
                 setPreview(null);
                 setConfirmResult(null);
@@ -117,8 +117,8 @@ export function TrustedContactView({ sessionId, copy }: TrustedContactViewProps)
       )}
 
       {confirmResult && (
-        <section className={`card ${confirmResult.sent ? "card-low" : "card-neutral"}`} aria-live="polite">
-          <p className="action-text">
+        <section className={`panel ${confirmResult.sent ? "panel-calm" : ""}`} aria-live="polite">
+          <p className="next-action-text">
             {confirmResult.sent ? copy.contact.sentNotice : copy.contact.previewOnlyNotice}
           </p>
         </section>
