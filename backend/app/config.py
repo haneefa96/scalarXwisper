@@ -25,24 +25,26 @@ class Settings(BaseSettings):
     # Comma-separated list of browser origins allowed to call the API.
     cors_allow_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
-    # --- Speech-to-text -------------------------------------------------
-    # "none" means no provider is configured; the API must then report the
-    # feature as unavailable instead of inventing a transcript.
     stt_provider: str = "none"
     stt_api_key: str | None = None
     stt_model: str | None = None
+    stt_base_url: str = "https://api.openai.com/v1"
+    stt_timeout_seconds: float = 15.0
+    max_audio_chunk_bytes: int = 256 * 1024
 
-    # --- Scam analysis --------------------------------------------------
-    analysis_provider: str = "none"  # "none" | "llm"
+    analysis_provider: str = "rules"
     llm_base_url: str | None = None
     llm_model: str | None = None
     llm_api_key: str | None = None
+    llm_reasoning_effort: str | None = None
+    llm_timeout_seconds: float = 20.0
 
-    # --- Supabase (optional) --------------------------------------------
-    # SUPABASE_SERVICE_ROLE_KEY must never reach the frontend.
     supabase_url: str | None = None
     supabase_anon_key: str | None = None
     supabase_service_role_key: str | None = None
+
+    alert_webhook_url: str | None = None
+    alert_webhook_token: str | None = None
 
     @property
     def cors_origins(self) -> list[str]:
@@ -59,6 +61,10 @@ class Settings(BaseSettings):
     @property
     def supabase_configured(self) -> bool:
         return bool(self.supabase_url and self.supabase_anon_key)
+
+    @property
+    def alert_configured(self) -> bool:
+        return bool(self.alert_webhook_url)
 
     @staticmethod
     def _has(provider: str | None, key: str | None) -> bool:
