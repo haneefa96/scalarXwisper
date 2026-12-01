@@ -217,31 +217,6 @@ export function App() {
                   </ul>
                 </section>
 
-                <section className="panel">
-                  <h3 className="panel-title">{copy.home.systemStatus}</h3>
-                  {healthError ? (
-                    <p className="error-text">Unable to reach backend service.</p>
-                  ) : (
-                    <dl className="kv-list">
-                      <div className="kv-row">
-                        <dt>Speech recognition</dt>
-                        <dd>{health?.providers.stt === "configured" ? "Connected" : "Browser fallback"}</dd>
-                      </div>
-                      <div className="kv-row">
-                        <dt>Scam analysis</dt>
-                        <dd>{health?.providers.analysis === "configured" ? "LLM active" : "Local rules"}</dd>
-                      </div>
-                      <div className="kv-row">
-                        <dt>Voice output</dt>
-                        <dd>Browser speech</dd>
-                      </div>
-                      <div className="kv-row">
-                        <dt>Optional cloud sync</dt>
-                        <dd>{health?.providers.supabase === "configured" ? "Configured" : "Off"}</dd>
-                      </div>
-                    </dl>
-                  )}
-                </section>
               </div>
             </div>
           )}
