@@ -122,4 +122,4 @@ docker-compose.yml      Multi-service orchestration
 
 ---
 
-*Development workflow note: Wispr Flow was used during development to dictate prompts, test scenarios, and notes. No runtime Wispr Flow SDK is embedded.*
+*Development workflow note: Wispr Flow was used during development to dictate prompts, test scenarios, and notes. No runtime Wispr Flow SDK is embedded...*
